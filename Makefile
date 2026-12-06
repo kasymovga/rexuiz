@@ -138,7 +138,14 @@ LIBVPXFILES=$(LIBDIR)/lib/libvpx.a
 OPUSDIR=opus-1.3.1
 OPUSTARGZ=$(OPUSDIR).tar.gz
 OPUSFILES=$(LIBDIR)/lib/libopus.a
+DP_SDL3 ?= 0
+ifeq ($(DP_SDL3),1)
+SDL3_PREFIX := $(shell if [ -d /opt/homebrew/opt/sdl3 ]; then echo /opt/homebrew/opt/sdl3; else pkg-config --variable=prefix sdl3 2>/dev/null; fi)
+SDL3_PKGCONFIG := $(if $(SDL3_PREFIX),$(SDL3_PREFIX)/lib/pkgconfig,)
+DPMAKEOPTS=CC='$(CC) -I$(LIBDIR)/include -L$(LIBDIR)/lib $(if $(SDL3_PREFIX),-I$(SDL3_PREFIX)/include -L$(SDL3_PREFIX)/lib)' LD='$(CC) -L$(LIBDIR)/lib $(if $(SDL3_PREFIX),-L$(SDL3_PREFIX)/lib)' STRIP=$(STRIP) DP_SDL3=1 DP_LINK_ZLIB=shared DP_LINK_JPEG=shared DP_LINK_PNG=shared DP_LIBMICROHTTPD=static DP_LINK_OGGVORBIS=static DP_LINK_ZLIB=static DP_LINK_JPEG=static DP_LINK_PNG=static DP_LINK_OPUS=static WINDRES=$(WINDRES) $(DPMAKEOPTS_EXTRA)
+else
 DPMAKEOPTS=CC='$(CC) -I$(LIBDIR)/include/SDL2 -I$(LIBDIR)/include -L$(LIBDIR)/lib' LD='$(CC) -L$(LIBDIR)/lib' STRIP=$(STRIP) DP_LINK_ZLIB=shared DP_LINK_JPEG=shared DP_LINK_PNG=shared SDL_CONFIG='$(LIBDIR)/bin/sdl2-config' DP_LIBMICROHTTPD=static DP_LINK_OGGVORBIS=static DP_LINK_ZLIB=static DP_LINK_JPEG=static DP_LINK_PNG=static DP_LINK_OPUS=static WINDRES=$(WINDRES) $(DPMAKEOPTS_EXTRA)
+endif
 ifeq ($(DPTARGET),android)
 DPMAKEOPTS:=$(DPMAKEOPTS) DP_SDL_STATIC=yes
 else
@@ -250,7 +257,11 @@ CURLFILES_FLRL=$(LIBDIR_FLRL)/lib/libcurl.a
 FLTKFILES_FLRL=$(LIBDIR_FLRL)/lib/libfltk.a
 MBEDTLSFILES_FLRL=$(LIBDIR_FLRL)/lib/libmbedtls.a
 
+ifeq ($(DP_SDL3),1)
+SDLFILES_FORDP=
+else
 SDLFILES_FORDP=$(SDLFILES)
+endif
 
 
 all: stand-alone
@@ -562,11 +573,11 @@ clean:
 engine: $(LIBPNGFILES) $(JPEGFILES) $(ZLIBFILES) $(SDLFILES_FORDP) $(EXTRALIBS_LINKONLY) $(LIBMICROHTTPDFILES) $(OPUSFILES)
 	cd $(DPDIR) && make clean $(DPMAKEOPTS)
 ifeq ($(DPTARGET),android)
-	cd $(DPDIR) && PKG_CONFIG_PATH="$(LIBDIR)/lib/pkgconfig" make android-rexuiz $(DPMAKEOPTS)
+	cd $(DPDIR) && PKG_CONFIG_PATH="$(LIBDIR)/lib/pkgconfig$(if $(SDL3_PKGCONFIG),:$(SDL3_PKGCONFIG))" make android-rexuiz $(DPMAKEOPTS)
 else
-	cd $(DPDIR) && PKG_CONFIG_PATH="$(LIBDIR)/lib/pkgconfig" make sdl-rexuiz $(DPMAKEOPTS)
+	cd $(DPDIR) && PKG_CONFIG_PATH="$(LIBDIR)/lib/pkgconfig$(if $(SDL3_PKGCONFIG),:$(SDL3_PKGCONFIG))" make sdl-rexuiz $(DPMAKEOPTS)
 ifeq ($(DPTARGET_LINUX),y)
-	cd $(DPDIR) && PKG_CONFIG_PATH="$(LIBDIR)/lib/pkgconfig" make sv-rexuiz $(DPMAKEOPTS)
+	cd $(DPDIR) && PKG_CONFIG_PATH="$(LIBDIR)/lib/pkgconfig$(if $(SDL3_PKGCONFIG),:$(SDL3_PKGCONFIG))" make sv-rexuiz $(DPMAKEOPTS)
 endif
 endif
 
@@ -667,6 +678,14 @@ ifeq ($(DPTARGET_MAC),y)
 	install -m 755 scripts/Rexuiz.app/Contents/Resources/Rexuiz.icns Rexuiz/$(APPNAME)/Contents/Resources/
 	install -m 755 scripts/Rexuiz.app/Contents/Info.plist Rexuiz/$(APPNAME)/Contents/
 	install -m 755 $(DPDIR)/rexuiz-sdl Rexuiz/$(APPNAME)/Contents/MacOS/rexuiz-dprm-sdl-bin
+ifeq ($(DP_SDL3),1)
+ifneq ($(SDL3_PREFIX),)
+	install -m 755 $(SDL3_PREFIX)/lib/libSDL3.0.dylib Rexuiz/$(APPNAME)/Contents/MacOS/libSDL3.0.dylib
+	install_name_tool -id @executable_path/libSDL3.0.dylib Rexuiz/$(APPNAME)/Contents/MacOS/libSDL3.0.dylib
+	SDL3_ORIG=$$(otool -L Rexuiz/$(APPNAME)/Contents/MacOS/rexuiz-dprm-sdl-bin | awk '/libSDL3/{print $$1}'); \
+	if [ -n "$$SDL3_ORIG" ]; then install_name_tool -change "$$SDL3_ORIG" @executable_path/libSDL3.0.dylib Rexuiz/$(APPNAME)/Contents/MacOS/rexuiz-dprm-sdl-bin; fi
+endif
+endif
 	install -m 755 $(CURLFILES) Rexuiz/$(APPNAME)/Contents/MacOS/libcurl-fallback.dylib
 	install -m 755 $(FREETYPEFILES) Rexuiz/$(APPNAME)/Contents/MacOS/
 ifeq ($(ASSIMP_ENABLE),y)

@@ -95,7 +95,7 @@ do
 	UPDATE_FILE="$UPDATE_DIR/$FILE"
 	case "$FILE" in
 	*.exe | *.dll | *.app/* | *sdl* | *.cmd | *textures-lightmaps* | *textures-extra* | *rexdlc_newnex* | *rexdlc_qanrl* | *rexdlc_simpleitems* | \
-	*rexdlc_xon* | *rexdlc_menu* | *rexdlc_music_intro* | *rexdlc_n1* | *rexdlc_n2* | *rexdlc_base-fonts*)
+	*rexdlc_xon* | *rexdlc_menu* | *rexdlc_music_intro* | *rexdlc_n1* | *rexdlc_n2* | *rexdlc_base-fonts* | *rexdlc_font* | *rexuiz-demos*)
 		echo "$FILE is not for linux dedicated server"
 		continue
 		;;
